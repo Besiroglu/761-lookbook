@@ -83,3 +83,8 @@ html,body{margin:0}
 .site-header,.site-header *{box-sizing:border-box!important}
 .site-header .guide-menu>summary.active{background:#ebe5d9!important;color:#29281f!important}
 :root[data-theme="dark"] .site-header .guide-menu>summary.active{background:#2e2821!important;color:#eee8de!important}
+/* Readable small grey text in both themes (29 Nov 2026 QA, WCAG AA 4.5:1 on page and card backgrounds) */
+:root{--muted:#6b6457;--bt-muted:#6b6457}
+:root[data-theme="dark"]{--muted:#a59b8c;--bt-muted:#b0a796}
+:root:not([data-theme="dark"]){--muted:#6b6457;--bt-muted:#6b6457;--hs-muted:#6b6457;--clay:#7a5f3f;--bt-clay:#7a5f3f;--hs-clay:#7a5f3f;--bronze:#7a5f3f;--wait:#7a5410;--olive:#555d43;--hs-rust:#9c4f2e}
+:root:not([data-theme="dark"]) .plan-zoom{color:#555d43!important}
