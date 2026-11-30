@@ -1,6 +1,7 @@
 (()=>{
 'use strict';
 const catalog=JSON.parse(document.getElementById('catalog').textContent), C=BoardCore, products=catalog.products, byId=new Map(products.map(p=>[p.id,p]));
+const boardStatus=catalog.boardStatus||{};
 const categoryMap=new Map(catalog.groups.flatMap(g=>g.categories.map(c=>[c.id,{...c,group:g.id}]))), groupMap=new Map(catalog.groups.map(g=>[g.id,g]));
 const KEY='board761', legacyKeys=['src761','dining761','house761','art761'];
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -47,9 +48,9 @@ function navigate(changes,{replace=false}={}){
 }
 // Purchased always opens newest purchase first; leaving it drops that sort for the other views.
 function viewChange(view){return {view,category:'',group:'',q:'',sort:view==='purchased'?'recent':filters.sort==='recent'?'suggested':filters.sort}}
-function countFor(view,group='',category=''){return products.filter(p=>C.matches(p,{...filters,view,group,category},saved.items)).length}
+function countFor(view,group='',category=''){return products.filter(p=>C.matches(p,{...filters,view,group,category},saved.items,boardStatus)).length}
 function navHTML(includeViews=true){
- let out=includeViews?'<p class="side-label">Your board</p><div class="view-list">'+Object.entries(viewNames).map(([id,n])=>'<button class="view-button '+(filters.view===id?'active':'')+'" data-action="view" data-value="'+id+'" aria-pressed="'+(filters.view===id)+'">'+icon(id)+'<span>'+n+'</span><span class="nav-count">'+products.filter(p=>C.inView(p,saved.items,id)).length+'</span></button>').join('')+'</div>':'';
+ let out=includeViews?'<p class="side-label">Inspiration</p><div class="view-list">'+Object.entries(viewNames).map(([id,n])=>'<button class="view-button '+(filters.view===id?'active':'')+'" data-action="view" data-value="'+id+'" aria-pressed="'+(filters.view===id)+'">'+icon(id)+'<span>'+n+'</span><span class="nav-count">'+products.filter(p=>C.inView(p,saved.items,id,boardStatus)).length+'</span></button>').join('')+'</div>':'';
  out+='<p class="side-label">Browse by category</p><button class="category-link '+(!filters.group&&!filters.category?'active':'')+'" data-action="category" data-value="" aria-pressed="'+(!filters.group&&!filters.category)+'">All categories<span class="nav-count">'+countFor(filters.view)+'</span></button>';
  // Room planning views have plans, not a product count.
  for(const g of catalog.groups){
@@ -61,6 +62,16 @@ function navHTML(includeViews=true){
  return out;
 }
 function title(){return filters.category?categoryMap.get(filters.category).name:filters.group?groupMap.get(filters.group).name:viewNames[filters.view]}
+function renderCategoryStatus(){
+ let banner=$('category-status');
+ if(!banner){banner=document.createElement('aside');banner.id='category-status';banner.className='category-status';banner.setAttribute('aria-label','Category decision');$('product-grid').before(banner)}
+ const status=filters.category&&boardStatus[filters.category];
+ banner.hidden=!status;
+ if(!status){banner.replaceChildren();return}
+ const closed=status.status==='closed',label={closed:'Decided',partly:'Partly decided',open:'Still choosing','wants-more':'Open to more'}[status.status]||'Category update';
+ banner.classList.toggle('is-decided',closed);
+ banner.innerHTML='<strong>'+label+'</strong><p>'+esc(status.note||'')+'</p><a href="'+(closed?'bought.html':'decide.html')+'">'+(closed?'What you already own':'Decide next')+' ↗</a>';
+}
 function cardHTML(p){
  const s=C.stateFor(p,saved.items), favourite=s.review==='favourite', hidden=s.review==='hidden';
  const badge=s.purchased?'<span class="badge purchased">Purchased</span>':p.priority&&favourite?'<span class="badge favourite">Your favourite</span>':p.new?'<span class="badge new">New</span>':favourite?'<span class="badge favourite">Favourite</span>':hidden?'<span class="badge">Hidden</span>':'';
@@ -84,9 +95,9 @@ function ledgerHTML(){const L=(catalog.ledger||[]).map((e,i)=>[e,i]).sort((a,b)=
 function render(){
  const opened=[...$('product-grid').querySelectorAll('.product-details[open]')].map(d=>d.closest('[data-id]').dataset.id);
  const focus=document.activeElement;const focusKey=focus?.dataset.id, focusAction=focus?.dataset.action;
- const effSort=(filters.view==='purchased'&&filters.sort==='suggested')?'recent':filters.sort;const result=C.sortProducts(products.filter(p=>C.matches(p,filters,saved.items)),effSort,{items:saved.items,ledger:catalog.ledger||[]});
+ const effSort=(filters.view==='purchased'&&filters.sort==='suggested')?'recent':filters.sort;const result=C.sortProducts(products.filter(p=>C.matches(p,filters,saved.items,boardStatus)),effSort,{items:saved.items,ledger:catalog.ledger||[]});
  $('board-nav').innerHTML=navHTML();if($('category-dialog').open)$('drawer-nav').innerHTML=navHTML(false);
- $('page-title').textContent=title();document.title=title()+' · 761 University';
+ $('page-title').textContent=title();document.title=title()+' · Inspiration · 761 University';
  $('page-description').textContent=(filters.category||filters.group)?(filters.view==='all'?'All the options and favourites, together.':viewNames[filters.view]+' in this category.'):{all:'One place for every piece, from furniture to everyday essentials.',review:'The pieces you have yet to review.',favourites:'Everything you have hearted, including the former Product ideas collection.',purchased:'Products on this board marked as purchased, newest purchase first, with when each one ships.',hidden:'The pieces you have set aside. Restore any you want to reconsider.'}[filters.view];
  $('result-count').textContent=result.length+' '+(result.length===1?'product':'products')+(filters.q?' matching “'+filters.q+'”':'')+(result.length>limit?' · showing '+Math.min(limit,result.length):'');
  $('clear-filters').hidden=!(filters.q||filters.category||filters.group||filters.view!=='all');
@@ -101,6 +112,7 @@ function render(){
  $('category-guide').querySelector('summary').textContent=roomView?'Room plans & proposals':'Room fit & comparison notes';
  if($('category-guide').dataset.key!==guideKey){$('category-guide').open=roomView;$('category-guide').dataset.key=guideKey;}
  $('category-guide').hidden=!guide;$('guide-content').innerHTML=guide||'';if(guide&&filters.category&&(!result.length||(categoryMap.get(filters.category)||{}).group==='rooms'))$('category-guide').open=true;
+ renderCategoryStatus();
  $('product-grid').hidden=roomView&&!result.length;
  $('product-grid').innerHTML=result.length?result.slice(0,limit).map(cardHTML).join(''):'<div class="empty-state"><h2>No pieces here yet.</h2><p>Try a different category, view or search.</p><button class="clear-button" data-action="clear">Show all products</button></div>';
  for(const id of opened){const card=$('product-grid').querySelector('[data-id="'+id+'"] .product-details');if(card)card.open=true;}

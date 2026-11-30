@@ -19,18 +19,23 @@ function migrate(products,current,legacy){
  }
  return {data:{version:1,items},migrated};
 }
-function inView(p,items,view){
+function inView(p,items,view,boardStatus={}){
  const s=stateFor(p,items);
  if(view==='hidden')return s.review==='hidden';
  if(view==='purchased')return s.purchased;
  if(s.review==='hidden')return false;
  if(view==='favourites')return s.review==='favourite';
- if(view==='review')return s.review==='review'&&!s.purchased;
+ if(view==='review'){
+  // Closed categories (decided or bought; slots.json board_categories) stop asking for review. Favourites and
+  // purchases stay in their own views, as before.
+  if(boardStatus?.[p.category]?.status==='closed')return false
+  return s.review==='review'&&!s.purchased;
+ }
  return true;
 }
 const normalize=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-function matches(p,f,items){
- if(!inView(p,items,f.view))return false;
+function matches(p,f,items,boardStatus={}){
+ if(!inView(p,items,f.view,boardStatus))return false;
  if(f.category&&p.category!==f.category)return false;
  if(f.group&&p.group!==f.group)return false;
  const hay=normalize([p.name,p.maker,p.category,p.group,p.search].join(' '));
