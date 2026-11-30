@@ -81,3 +81,5 @@ html,body{margin:0}
 :root[data-theme="dark"] .plan-zoom{background:#24201b!important}
 :root:not([data-theme="dark"]) .bt-pill.way{color:#7a5f3f}
 .site-header,.site-header *{box-sizing:border-box!important}
+.site-header .guide-menu>summary.active{background:#ebe5d9!important;color:#29281f!important}
+:root[data-theme="dark"] .site-header .guide-menu>summary.active{background:#2e2821!important;color:#eee8de!important}
